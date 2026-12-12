@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Online Skill Exchange</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    .fade-in { animation: fadeIn 0.3s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    .star-points { color: #f59e0b; font-weight: 800; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    function App() {
+      const [view, setView] = useState('login');
+      const [user, setUser] = useState({ name: '', email: '', phone: '', teach: '', learn: '', stars: 50 });
+      const [acceptedPartner, setAcceptedPartner] = useState(null);
+      const [messages, setMessages] = useState([]);
+      const [inputMsg, setInputMsg] = useState('');
+      const [loginError, setLoginError] = useState('');
+      const [signupError, setSignupError] = useState('');
+
+      const [availableUsers] = useState([
+        { id: 101, name: 'Arjun Mehta', teach: 'Python', learn: 'Guitar', rating: 4.8 },
+        { id: 102, name: 'Sana Khan', teach: 'Digital Marketing', learn: 'Cooking', rating: 4.9 },
+        { id: 103, name: 'Leo Das', teach: 'Piano', learn: 'React JS', rating: 4.7 }
+      ]);
+
+      const [incomingRequests, setIncomingRequests] = useState([]);
+
+      useEffect(() => {
+        const storedUser = localStorage.getItem('skillExchangeUser');
+        if (storedUser) {
+          const parsed = JSON.parse(storedUser);
+          setUser(parsed);
+          setView('dashboard');
+        }
+      }, []);
+
+      const handleLogin = (e) => {
+        e.preventDefault();
+        setLoginError('');
+        const data = new FormData(e.target);
+        const phone = data.get('phone');
+        const password = data.get('password');
+        const storedUser = localStorage.getItem('skillExchangeUser');
+        if (!storedUser) {
+          setLoginError('No account found. Please sign up first.');
+          return;
+        }
+        const parsed = JSON.parse(storedUser);
+        if (parsed.phone === phone && parsed.password === password) {
+          setUser(parsed);
+          setView('dashboard');
+        } else {
+          setLoginError('Invalid phone or password.');
+        }
+      };
+
+      const handleSignup = (e) => {
+        e.preventDefault();
+        setSignupError('');
+        const data = new FormData(e.target);
+        const name = data.get('name');
+        const email = data.get('email');
+        const phone = data.get('phone');
+        const password = data.get('password');
+        if (!phone || !password) {
+          setSignupError('Phone and password are required.');
+          return;
+        }
+        const existing = localStorage.getItem('skillExchangeUser');
+        if (existing) {
+          const ex = JSON.parse(existing);
+          if (ex.phone === phone) {
+            setSignupError('This phone number is already registered. Please login.');
+            return;
+          }
+        }
+        const newUser = { name, email, phone, password, teach: '', learn: '', stars: 50 };
+        localStorage.setItem('skillExchangeUser', JSON.stringify(newUser));
+        setUser(newUser);
+        setView('setup');
+      };
+
+      const handleSetup = (e) => {
+        e.preventDefault();
+        const data = new FormData(e.target);
+        const teach = data.get('teach');
+        const learn = data.get('learn');
+        const updatedUser = { ...user, teach, learn };
+        setUser(updatedUser);
+        localStorage.setItem('skillExchangeUser', JSON.stringify(updatedUser));
+        setView('dashboard');
+      };
+
+      const handleLogout = () => {
+        setAcceptedPartner(null);
+        setMessages([]);
+        setIncomingRequests([]);
+        setInputMsg('');
+        setView('login');
+      };
+
+      const sendExchangeRequest = (partner) => {
+        setIncomingRequests([...incomingRequests, partner]);
+        alert(`Request sent to ${partner.name}!`);
+      };
+
+      const acceptExchange = (partner) => {
+        setAcceptedPartner(partner);
+        setIncomingRequests([]);
+        setMessages([{ id: 1, text: `Exchange started with ${partner.name}!`, type: 'sys' }]);
+      };
+
+      const sendMessage = (e) => {
+        e.preventDefault();
+        if (!inputMsg.trim()) return;
+        setMessages([...messages, { id: Date.now(), text: inputMsg, sender: 'me' }]);
+        setInputMsg('');
+      };
+
+      const completeSession = () => {
+        setView('feedback');
+      };
+
+      const submitFeedback = (e) => {
+        e.preventDefault();
+        const earnedStars = 20;
+        const updatedUser = { ...user, stars: user.stars + earnedStars };
+        setUser(updatedUser);
+        localStorage.setItem('skillExchangeUser', JSON.stringify(updatedUser));
+        setAcceptedPartner(null);
+        setView('dashboard');
+        alert(`Session complete! You earned ${earnedStars} Star Points.`);
+      };
+
+      if (view === 'login') return (
+        <div className="min-h-screen flex items-center justify-center p-6 fade-in">
+          <div className="bg-white p-8 rounded-3xl shadow-xl w-full max-w-md border">
+            <h1 className="text-2xl font-black text-center text-indigo-600 mb-2">Online Skill Exchange</h1>
+            <p className="text-center text-xs text-slate-500 mb-6">Login with your registered phone and password</p>
+            <form onSubmit={handleLogin} className="space-y-4">
+              <input name="phone" type="text" required className="w-full p-4 bg-slate-50 border rounded-xl" placeholder="Phone Number" />
+              <input name="password" type="password" required className="w-full p-4 bg-slate-50 border rounded-xl" placeholder="Password" />
+              {loginError && <p className="text-sm text-rose-500 font-medium">{loginError}</p>}
+              <button className="w-full py-4 bg-indigo-600 text-white rounded-xl font-bold">Login</button>
+            </form>
+            <button onClick={() => { setView('signup'); setLoginError(''); }} className="w-full mt-4 text-sm text-slate-500 font-medium">
+              New here? <span className="text-indigo-600">Create Account</span>
+            </button>
+          </div>
+        </div>
+      );
+
+      if (view === 'signup') return (
+        <div className="min-h-screen flex items-center justify-center p-6 fade-in">
+          <div className="bg-white p-8 rounded-3xl shadow-xl w-full max-w-md border">
+            <h2 className="text-2xl font-bold text-center mb-2">Create Account</h2>
+            <form onSubmit={handleSignup} className="space-y-4">
+              <input name="name" required className="w-full p-4 bg-slate-50 border rounded-xl" placeholder="Full Name" />
+              <input name="email" type="email" required className="w-full p-4 bg-slate-50 border rounded-xl" placeholder="Email" />
+              <input name="phone" type="text" required className="w-full p-4 bg-slate-50 border rounded-xl" placeholder="Phone Number" />
+              <input name="password" type="password" required className="w-full p-4 bg-slate-50 border rounded-xl" placeholder="Create Password" />
+              {signupError && <p className="text-sm text-rose-500 font-medium">{signupError}</p>}
+              <button className="w-full py-4 bg-emerald-600 text-white rounded-xl font-bold">Sign Up</button>
+            </form>
+            <button onClick={() => { setView('login'); setSignupError(''); }} className="w-full mt-4 text-sm text-slate-500 font-medium">
+              Already registered? <span className="text-indigo-600">Login</span>
+            </button>
+          </div>
+        </div>
+      );
+
+      if (view === 'setup') return (
+        <div className="min-h-screen flex items-center justify-center p-6 fade-in">
+          <div className="bg-white p-10 rounded-3xl shadow-xl w-full max-w-lg border">
+            <h2 className="text-2xl font-bold mb-2">Setup Your Profile</h2>
+            <form onSubmit={handleSetup} className="space-y-6">
+              <div>
+                <label className="block text-sm font-bold mb-2">What skill do you want to Teach?</label>
+                <input name="teach" required className="w-full p-4 bg-slate-50 border rounded-xl" placeholder="e.g. Mathematics" />
+              </div>
+              <div>
+                <label className="block text-sm font-bold mb-2">What skill do you want to Learn?</label>
+                <input name="learn" required className="w-full p-4 bg-slate-50 border rounded-xl" placeholder="e.g. Coding" />
+              </div>
+              <button className="w-full py-4 bg-indigo-600 text-white rounded-xl font-bold">Save & Continue</button>
+            </form>
+          </div>
+        </div>
+      );
+
+      if (view === 'feedback') return (
+        <div className="min-h-screen flex items-center justify-center p-6 fade-in">
+          <div className="bg-white p-8 rounded-3xl shadow-xl w-full max-w-md text-center">
+            <div className="text-5xl mb-4">⭐</div>
+            <h2 className="text-2xl font-bold mb-2">Session Feedback</h2>
+            <p className="text-slate-500 mb-6">How was your session with {acceptedPartner?.name}?</p>
+            <form onSubmit={submitFeedback} className="space-y-4">
+              <textarea className="w-full p-4 bg-slate-50 border rounded-xl h-32" placeholder="Write your feedback here..."></textarea>
+              <button className="w-full py-4 bg-indigo-600 text-white rounded-xl font-bold">Submit & Earn Points</button>
+            </form>
+          </div>
+        </div>
+      );
+
+      return (
+        <div className="min-h-screen p-4 md:p-8 max-w-6xl mx-auto fade-in">
+          <header className="flex justify-between items-center mb-10 bg-white p-6 rounded-2xl shadow-sm border">
+            <div>
+              <h1 className="text-xl font-black text-indigo-600 uppercase tracking-tight">Online Skill Exchange</h1>
+              <p className="text-xs text-slate-400 font-bold">Teaching: {user.teach || '-'} | Learning: {user.learn || '-'}</p>
+            </div>
+            <div className="flex items-center gap-6">
+              <div className="star-points text-lg">⭐ {user.stars} Points</div>
+              <button onClick={handleLogout} className="text-slate-400 font-bold hover:text-rose-500">Logout</button>
+            </div>
+          </header>
+
+          <div className="grid lg:grid-cols-3 gap-8">
+            <div className="lg:col-span-2 space-y-6">
+              {!acceptedPartner ? (
+                <>
+                  <h2 className="text-xl font-bold flex items-center gap-2">🔍 Discover Skills</h2>
+                  <div className="grid md:grid-cols-2 gap-4">
+                    {availableUsers.map((u) => (
+                      <div key={u.id} className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm hover:border-indigo-300 transition-all">
+                        <div className="flex justify-between items-start mb-4">
+                          <div className="w-12 h-12 bg-indigo-50 rounded-full flex items-center justify-center text-indigo-600 font-bold">{u.name.charAt(0)}</div>
+                          <span className="text-sm font-bold text-amber-500">⭐ {u.rating}</span>
+                        </div>
+                        <h3 className="font-bold text-lg">{u.name}</h3>
+                        <p className="text-sm text-emerald-600 font-bold mb-1">Teaches: {u.teach}</p>
+                        <p className="text-sm text-orange-500 font-medium mb-6">Wants: {u.learn}</p>
+                        <button onClick={() => sendExchangeRequest(u)} className="w-full py-3 bg-indigo-600 text-white rounded-xl font-bold text-sm hover:bg-indigo-700 transition">
+                          Exchange Skill
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <div className="bg-white rounded-3xl border shadow-xl flex flex-col h-[500px]">
+                  <div className="p-4 bg-indigo-600 text-white flex justify-between items-center rounded-t-3xl">
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center font-bold">{acceptedPartner.name.charAt(0)}</div>
+                      <span className="font-bold">{acceptedPartner.name}</span>
+                    </div>
+                    <button onClick={() => setView('call')} className="px-4 py-2 bg-emerald-500 rounded-xl font-bold text-sm">Start Session Call</button>
+                  </div>
+                  <div className="flex-1 p-6 overflow-y-auto space-y-4 bg-slate-50">
+                    {messages.map((m) => (
+                      <div key={m.id} className={`flex ${m.sender === 'me' ? 'justify-end' : 'justify-start'}`}>
+                        <div className={`max-w-[75%] p-3 rounded-2xl text-sm ${m.type === 'sys' ? 'bg-amber-100 text-amber-800 mx-auto italic' : m.sender === 'me' ? 'bg-indigo-600 text-white' : 'bg-white border text-slate-800 shadow-sm'}`}>
+                          {m.text}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <form onSubmit={sendMessage} className="p-4 bg-white border-t rounded-b-3xl flex gap-3">
+                    <input value={inputMsg} onChange={(e) => setInputMsg(e.target.value)} className="flex-1 bg-slate-100 p-3 rounded-xl outline-none focus:ring-2 ring-indigo-500 text-sm" placeholder="Discuss session timings..." />
+                    <button className="bg-indigo-600 text-white px-6 py-2 rounded-xl font-bold">Send</button>
+                  </form>
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-6">
+              <div className="bg-white p-6 rounded-2xl border shadow-sm">
+                <h3 className="font-bold text-slate-800 mb-4">Pending Requests</h3>
+                {incomingRequests.length === 0 && !acceptedPartner && <p className="text-slate-400 text-sm italic">No active requests</p>}
+                
+                {incomingRequests.map((req) => (
+                  <div key={req.id} className="bg-indigo-50 p-4 rounded-xl border border-indigo-100 mb-4">
+                    <div className="text-sm mb-3">
+                      <p className="font-bold text-slate-700 leading-relaxed">
+                        <span className="text-indigo-600">{user.name}</span> <br/>
+                        <span className="text-slate-400 text-xs italic">is requesting an exchange with</span> <br/>
+                        <span className="text-emerald-600">{req.name}</span>
+                      </p>
+                    </div>
+                    <button onClick={() => acceptExchange(req)} className="w-full py-2 bg-emerald-500 text-white rounded-lg font-bold text-xs shadow-md">
+                      Accept & Connect
+                    </button>
+                  </div>
+                ))}
+
+                {acceptedPartner && (
+                  <div className="p-4 bg-emerald-50 border border-emerald-100 rounded-xl">
+                    <p className="text-emerald-700 text-sm font-bold">Status: Exchange In Progress</p>
+                  </div>
+                )}
+              </div>
+
+              {view === 'call' && acceptedPartner && (
+                <div className="fixed inset-0 bg-slate-900 z-[100] flex flex-col items-center justify-center p-6 fade-in">
+                  <div className="w-32 h-32 bg-indigo-500 rounded-full flex items-center justify-center text-4xl text-white font-bold mb-6 shadow-2xl animate-pulse">
+                    {acceptedPartner.name.charAt(0)}
+                  </div>
+                  <h2 className="text-3xl font-bold text-white mb-2">Live Session</h2>
+                  <p className="text-indigo-300 mb-12">Exchange: {acceptedPartner.teach} ↔️ {user.teach}</p>
+                  <div className="flex gap-4">
+                    <button onClick={completeSession} className="px-12 py-4 bg-rose-500 text-white rounded-full font-bold shadow-xl">End Session</button>
+                    <button onClick={() => setView('dashboard')} className="px-8 py-4 bg-slate-600 text-white rounded-full font-bold shadow-xl">Minimize</button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
